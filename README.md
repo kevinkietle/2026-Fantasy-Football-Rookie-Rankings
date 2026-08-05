@@ -1,80 +1,96 @@
-Fantasy Football Rookie RBs and WRs Projection Project
-======================================================
+# 2026 Fantasy Football Rookie Rankings
 
-In this project, I wanted to build a model that could predict which rookie running backs and wide receivers would have the most successful season. I did this by building a model tested against 2022 rookies, then seeing the results the model gave me for the 2023 rookies (this is before the 2023 season). I then dug further to see what trends I could find within the players that did succeed. In this project, I showed examples of data scraping with Beautiful Soup, data cleaning, linear regressions with Scikit-Learn, SVMs, K Means Clustering, and K Nearest Neighbors.
+A data science project that predicts rookie fantasy football performance (PPR points per game) for incoming NFL running backs and wide receivers, using historical draft capital, combine metrics, and — the key twist — **each rookie's most relevant teammate's prior-season production** as a proxy for offensive opportunity.
 
-Summary
--------
+The project is organized as three sequential notebooks: scrape & clean data, model running backs, and model wide receivers.
 
-[Here is a visualization](https://public.tableau.com/app/profile/kevin.le8759/viz/FantasyTopFinishesDashboardRB-WR2018-2022/WRDash) I put together in Tableau as a way to explore the results. There is a dash for running backs and a dash for wide receivers. On each you can hover over the circles to see the players that finished top 5 amongst rookies between 2018-2022. Clicking on their circle will filter out the upper dash to show where they stood on key metrics relative to the full data set average. I give an explanation on the right of each dash what you should be looking for with the key metrics.
+## Project Motivation
 
-This project is broken down into three parts, in which you can find the links to below for full code and project..
+Predicting rookie fantasy production is notoriously hard — rookies have no NFL stats of their own yet. Instead of guessing blind, this project uses two categories of signal that *are* available before a rookie ever plays a snap:
 
--   [1\. Data Scraping and Cleaning](https://github.com/kevinkietle/Fantasy-Football-Rookie-Project/blob/main/1.%20Fantasy%20Rookie%20RBs-WRs%20Data%20Scraping%20and%20Cleaning.ipynb)
+- **Player-specific factors**: height, weight, 40-yard dash time, and draft pick.
+- **Situational opportunity**: the per-game production of the rookie's most relevant teammate (e.g., the lead back or WR1) from the *previous* season — a stand-in for how much opportunity might be available in that offense.
 
--   [2\. Rookie Running Backs Analysis](https://github.com/kevinkietle/Fantasy-Football-Rookie-Project/blob/main/2.%20Fantasy%20Rookie%20RBs.ipynb)
+## Repository Structure
 
--   [3\. Rookie Wide Receivers Analysis](https://github.com/kevinkietle/Fantasy-Football-Rookie-Project/blob/main/3.%20Fantasy%20Rookie%20WRs.ipynb)
+```
+├── inputs/
+│   ├── NFL Rookie Running Backs 2017-2026.csv   # manually researched draft/combine data
+│   └── NFL Rookie Wide Receivers 2017-2026.csv  # manually researched draft/combine data
+├── outputs/
+│   ├── season_stats_2017_2025.csv
+│   ├── final_rbs_model_data_2017_2026.csv
+│   └── final_wrs_model_data_2017_2026.csv
+└── scripts/
+    ├── 1_Fantasy_Rookie_RBs-WRs_Data_Scraping_and_Cleaning.ipynb
+    ├── 2_Fantasy_Rookie_RBs.ipynb
+    └── 3_Fantasy_Rookie_WRs.ipynb
+```
 
-Main takeaways:
+## Notebooks
 
--   The linear regression models for both running backs and wide receivers had R scores over 0.60, meaning they are relatively strong in predicting the fantasy points per game finishes of rookies (or at least the ranking).
+### 1. Data Scraping and Cleaning
+- Pulls weekly player statistics for 2017–2025 using [`nflreadpy`](https://github.com/nflverse/nflreadpy).
+- Filters to regular-season games and standardizes player names (removing Jr., Sr., II, III, etc.).
+- Aggregates weekly stats into **per-game season averages** for each player.
+- Builds a parallel "teammate" dataset — the same per-game stats, relabeled — so each rookie can be merged against a teammate's prior-year production.
+- Merges manually compiled rookie data (name, team, draft year, height, weight, 40 time, draft pick, and each rookie's designated teammate + teammate's reference year) with:
+  - The rookie's own season stats (used only as the modeling *target*, since a rookie's own future stats aren't known at prediction time).
+  - The teammate's prior-year stats (used as *predictors*, since that data is known before the rookie's season begins).
+- Outputs two model-ready CSVs — one for running backs, one for wide receivers.
 
--   For both models, the draft pick of a player is the most significant predictor of rookie year fantasy success.
+### 2. Running Backs
+- Iterates through several modeling approaches to predict `fantasy_points_ppr_pg`:
+  - **Linear Regression** (full feature set → narrowed feature set → improved train/test split), reaching an R² of ~0.30 eith the narrowed feature set.
+  - **Ridge Regression** — comparable performance to the optimized linear model.
+  - **XGBoost** — outperforms linear regression, especially with the narrowed feature set (R² ~0.34).
+- Analyzes feature importance/significance across models: draft pick is consistently the strongest predictor, with teammate receiving stats (targets, receptions) mattering more than teammate rushing volume — likely because the target is PPR scoring.
+- Generates 2026 RB projections, buckets players into **Must Draft / Sleeper / Not Relevant** tiers, and identifies the clear standouts across every model tested: **Jeremiyah Love** and **Jadarian Price**.
 
--   The quality of the next best teammate at the position is also very important. 
+### 3. Wide Receivers
+- Follows the same overall workflow as the RB notebook, with a few differences:
+  - The **full feature set consistently outperforms the narrowed set** (more WR data points reduces overfitting risk).
+  - Linear Regression reaches R² ~0.36; 
+  - XGBoost (tuned via `RandomizedSearchCV`) reaches R² ~0.48.
+  - An **ensemble model** (30% linear regression + 70% XGBoost) outperforms both individual models, reaching R² ~0.50.
+- Runs a 1,000-iteration bootstrap simulation on the ensemble model to generate final 2026 WR projections, tiers, and probability breakdowns, flagging **De'Zhaun Stribling** and **KC Concepcion** as strong value picks.
 
--   For running backs, significant predictors include the number of games the teammate played the previous year and their yards per attempt. The more games the teammate played, the higher the predicted points per game of the rookie is, likely because of running back wear down and a factor of "you know what you have" in the previous guy. The lower the yards per attempt of the teammate, the higher the predicted FPPG of the rookie is because the teammate is not that good.
+## Methodology Notes
 
--   For wide receivers, significant predictors include teammate first downs and teammate yards per reception. The more first downs the teammate had the previous year, the higher the predicted FPPG of the rookie is. The lower the yards per reception of the best WR teammate is, the higher the predicted FPPG of the rookie is. The theory behind this is that the best teammate is a possession receiver and the team has a need for a big play option - it is these big play threats that actualize strong rookie WR seasons.
+- **Train/test split**: Models are trained on earlier draft classes and tested on the most recent complete season (2025), then used to project the upcoming rookie class (2026) — mimicking how the model would actually be used in practice.
+- **Bootstrapping**: The WR notebook uses bootstrap resampling of the training data to produce a distribution of predictions per rookie, giving a sense of projection uncertainty (mean, median, 5th/95th percentiles) and the probability a player falls into each fantasy tier. This step was skipped for the RB notebook, since the results were already definitive — Jeremiyah Love and Jadarian Price stood out as the only relevant players across every model tested.
+- **Feature selection**: Both notebooks test a full feature set against a narrowed one; the "winning" set differs between positions, which is called out explicitly in each notebook.
 
--   For 2023:
+## Installation
 
--   Bijan Robinson and Jahmyr Gibbs are the obvious candidates to have strong rookie RB seasons. The model suggests Devon Achane may have a strong season as well.
+Clone the repo and install the required packages:
 
--   The highest projected FPPG among 2023 rookie WRs are Zay Flowers and Jayden Reed, both guys who are going very low in drafts and can be sleepers.
+```bash
+git clone https://github.com/kevinkietle/2026-Fantasy-Football-Rookie-Rankings.git
+cd 2026-Fantasy-Football-Rookie-Rankings
+pip install -r requirements.txt
+```
 
-Data Scraping and Cleaning
---------------------------
+## Tech Stack
 
-Using Beautiful Soup, I scraped the rushing and receiving stats pages from Football Reference for the 2017-2022 seasons. I used this for the teammate stats as well as the rookie's final stats (not including 2023 rookies). I also prefilled a dataset in Excel with rookie RBs and WRs between 2017-2023 with data like height, weight, 40 time, and pick number. I used AI to fill in most of the table.
+- **Data**: `pandas`, `numpy`, `nflreadpy`
+- **Modeling**: `scikit-learn` (Linear Regression, Ridge, `RandomizedSearchCV`), `xgboost`, `statsmodels`
+- **Visualization**: `matplotlib`, `seaborn`
 
-For cleaning, I consolidated extra rows for players that played on multiple teams in one year and removed asterisks by players' names. I created a few calculated columns such as fantasy points per game (FPPG) and fantasy point totals for the year. FPPG was more successful so most of the project is done with that stat. These fantasy scores are calculated based on a PPR scoring format.
+## Output
 
-Running Backs
--------------
+The final deliverables are ranked 2026 rookie RB and WR fantasy football projections, tiered by expected PPR points per game, with visualized confidence intervals and tier probabilities to help guide dynasty and redraft rookie draft strategy.
 
-I ran linear regression models with 2018-2021 rookies as the training set and 2022 rookies as the test set. This resulted in an R score of 0.64 for the model based on FPPG. The model correctly predicted the top 3 finishers of 2022: Dameon Pierce, Breece Hall, and Kenneth Walker.
+## Author
 
-With the model validated, I now ran another model with 2022 included in the training set and 2023 as the test set. This model predicted Bijan Robinson, Jahmyr Gibbs, and Devon Achane as the top 3 finishers in FPPG, in that order.
+Kevin Le
 
-The model suggested looking at a player's draft capital, number of games the best RB teammate played the year before, and the teammate's previous year yards per attempt. Explanation is given in the summary section above. Check out how the top 5 running backs from each year fared in these categories [HERE](https://public.tableau.com/app/profile/kevin.le8759/viz/FantasyTopFinishesDashboardRB-WR2018-2022/RBDash)
+- Growth Marketing Analyst
+- M.S. Data Science Candidate at UT Austin
+- Aspiring Sports Data Scientist
 
-I then ran some more models to spot trends of RBs that finish top 5 amongst rookies. I ran a SVM model with the target being top 5 within a respective season. This model was not successful, correctly predicting about 1 in 5 of top 5 finishes.
-
-I also ran a K Means Clustering model to spot trends in players that finish top 5. A few of the clusters include quick, explosive backs with good draft capital (second rounders); bruising, run-first guys who have large carrying responsibility; and strong pass catchers.
-
-Wide Receivers
---------------
-
-I ran linear regression models with 2018-2021 rookies as the training set and 2022 rookies as the test set. This resulted in an R score of 0.68 for the model based on FPPG. The model correctly predicted 2 of the top 5 finishes by selecting Wan'Dale Robinson, Garrett Wilson, Treylon Burks, Jameson WIlliams, and Chris Olave in that order.
-
-With the model validated, I now ran another model with 2022 included in the training set and 2023 as the test set. This model predicted Zay Flowers, Jayden Reed, Jaxon Smith-Njigba, Nathaniel Dell, and Jonathan Mingo as the top 5 finishers in FPPG, in that order.
-
-The model suggested looking at a player's draft capital, number of first downs the best WR teammate played the year before, and the teammate's previous year yards per reception. Explanation is given in the summary section above. Check out how the top 5 wide receivers from each year fared in these categories [HERE](https://public.tableau.com/app/profile/kevin.le8759/viz/FantasyTopFinishesDashboardRB-WR2018-2022/WRDash)
-
-I then ran a K Nearest Neighbors model to see if I could predict who would finish top 5 within a given year. The best results I could achieve for correctly selecting top 5 finishes was a precision percentage of 22% and a recall percentage of 40%.
-
-I also ran a K Means Clustering model to spot trends in players that finish top 5. The clusters here were not as clear as the running back clusters but most of the players are first or second round picks with big play capability.
-
-&nbsp;
-&nbsp;
-&nbsp;
-
-Hope you enjoyed reading through this project!
 
 Feel free to contact me with any questions or inquiries.
 
 LinkedIn - <https://www.linkedin.com/in/kevinkietle/>
-
 Email - <kevinkietle@gmail.com>
