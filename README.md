@@ -94,5 +94,5 @@ Kevin Le
 
 Feel free to contact me with any questions or inquiries.
 
-LinkedIn - <https://www.linkedin.com/in/kevinkietle/>
+LinkedIn - <https://www.linkedin.com/in/kevinkietle/><br>
 Email - <kevinkietle@gmail.com>
