@@ -4,6 +4,8 @@ A data science project that predicts rookie fantasy football performance (PPR po
 
 The project is organized as three sequential notebooks: scrape & clean data, model running backs, and model wide receivers.
 
+The full memo with takeaways can be found [here](https://docs.google.com/document/d/1poHeUex4p59jH5oC4s9fO3SmYjqCwORB/edit?usp=sharing&ouid=117233643725020281980&rtpof=true&sd=true).
+
 ## Project Motivation
 
 Predicting rookie fantasy production is notoriously hard — rookies have no NFL stats of their own yet. Instead of guessing blind, this project uses two categories of signal that *are* available before a rookie ever plays a snap:
@@ -41,11 +43,11 @@ Predicting rookie fantasy production is notoriously hard — rookies have no NFL
 
 ### 2. Running Backs
 - Iterates through several modeling approaches to predict `fantasy_points_ppr_pg`:
-  - **Linear Regression** (full feature set → narrowed feature set → improved train/test split), reaching an R² of ~0.30 eith the narrowed feature set.
+  - **Linear Regression** (full feature set → narrowed feature set → improved train/test split), reaching an R² of ~0.30 with the narrowed feature set.
   - **Ridge Regression** — comparable performance to the optimized linear model.
-  - **XGBoost** — outperforms linear regression, especially with the narrowed feature set (R² ~0.34).
+  - **XGBoost** — outperforms linear regression, especially with the narrowed feature set (R² ~0.365).
 - Analyzes feature importance/significance across models: draft pick is consistently the strongest predictor, with teammate receiving stats (targets, receptions) mattering more than teammate rushing volume — likely because the target is PPR scoring.
-- Generates 2026 RB projections, buckets players into **Must Draft / Sleeper / Not Relevant** tiers, and identifies the clear standouts across every model tested: **Jeremiyah Love** and **Jadarian Price**.
+- Runs a 1,000-iteration bootstrap simulation on the XG Boost model, buckets players into **Must Draft / Sleeper / Not Relevant** tiers, and identifies the clear standouts across every model tested: **Jeremiyah Love** and **Jadarian Price**.
 
 ### 3. Wide Receivers
 - Follows the same overall workflow as the RB notebook, with a few differences:
@@ -58,7 +60,7 @@ Predicting rookie fantasy production is notoriously hard — rookies have no NFL
 ## Methodology Notes
 
 - **Train/test split**: Models are trained on earlier draft classes and tested on the most recent complete season (2025), then used to project the upcoming rookie class (2026) — mimicking how the model would actually be used in practice.
-- **Bootstrapping**: The WR notebook uses bootstrap resampling of the training data to produce a distribution of predictions per rookie, giving a sense of projection uncertainty (mean, median, 5th/95th percentiles) and the probability a player falls into each fantasy tier. This step was skipped for the RB notebook, since the results were already definitive — Jeremiyah Love and Jadarian Price stood out as the only relevant players across every model tested.
+- **Bootstrapping**: Both the WR and RB notebook uses bootstrap resampling of the training data to produce a distribution of predictions per rookie, giving a sense of projection uncertainty (mean, median, 5th/95th percentiles) and the probability a player falls into each fantasy tier. 
 - **Feature selection**: Both notebooks test a full feature set against a narrowed one; the "winning" set differs between positions, which is called out explicitly in each notebook.
 
 ## Installation
